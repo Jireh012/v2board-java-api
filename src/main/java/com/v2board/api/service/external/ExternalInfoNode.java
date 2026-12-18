@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Detects upstream "info" pseudo-nodes (traffic / expire banners) that are not real proxies.
+ * Detects third-party nodes that must not be stored or delivered:
+ * info pseudo-nodes (traffic / expire banners) and blocked commercial names.
  */
 public final class ExternalInfoNode {
 
@@ -27,24 +28,33 @@ public final class ExternalInfoNode {
                     + ")"
     );
 
+    /** Real proxies that must not be resold or given to users. */
+    private static final Pattern BLOCKED_NAME = Pattern.compile(
+            "(?i)免费节点|禁止售卖|公益订阅|TOTAPP");
+
     private ExternalInfoNode() {
     }
 
     public static boolean isInfoName(String name) {
-        if (name == null || name.isBlank()) {
-            return false;
-        }
-        String n = name.trim();
-        // strip common security / emoji prefixes used in delivery
-        n = n.replaceFirst("^[🔒⚠️\\s]+", "");
-        return INFO_NAME.matcher(n).find();
+        String n = normalizeName(name);
+        return n != null && INFO_NAME.matcher(n).find();
+    }
+
+    public static boolean isBlockedName(String name) {
+        String n = normalizeName(name);
+        return n != null && BLOCKED_NAME.matcher(n).find();
+    }
+
+    /** Info banners or blocked commercial names — drop from sync / delivery / admin list. */
+    public static boolean shouldDrop(String name) {
+        return isInfoName(name) || isBlockedName(name);
     }
 
     public static boolean isInfoNode(CanonicalExternalNode node) {
-        return node != null && isInfoName(node.getName());
+        return node != null && shouldDrop(node.getName());
     }
 
-    /** Remove info pseudo-nodes in-place; returns removed count. */
+    /** Remove dropped nodes in-place; returns removed count. */
     public static int removeFrom(List<CanonicalExternalNode> nodes) {
         if (nodes == null || nodes.isEmpty()) {
             return 0;
@@ -52,6 +62,14 @@ public final class ExternalInfoNode {
         int before = nodes.size();
         nodes.removeIf(ExternalInfoNode::isInfoNode);
         return before - nodes.size();
+    }
+
+    private static String normalizeName(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        // strip common security / emoji prefixes used in delivery
+        return name.trim().replaceFirst("^[🔒⚠️\\s]+", "");
     }
 
 }

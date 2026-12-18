@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 @Service
 public class ExternalSubscribeSyncService {
@@ -139,7 +140,7 @@ public class ExternalSubscribeSyncService {
             persistTraffic(source, traffic);
             int droppedInfo = ExternalInfoNode.removeFrom(parsed);
             if (droppedInfo > 0) {
-                logger.info("Dropped {} info pseudo-node(s) from source {}", droppedInfo, source.getId());
+                logger.info("Dropped {} info/blocked node(s) from source {}", droppedInfo, source.getId());
             }
             if (parsed.isEmpty()) {
                 // 清空旧节点
@@ -286,7 +287,10 @@ public class ExternalSubscribeSyncService {
                         .ne(ExternalSubscribeNode::getSingboxOutbound, "")
                         .orderByAsc(ExternalSubscribeNode::getSort)
                         .orderByAsc(ExternalSubscribeNode::getId)
-                        .last("LIMIT " + PRE_PROXY_CANDIDATE_LIMIT));
+                        .last("LIMIT " + PRE_PROXY_CANDIDATE_LIMIT))
+                .stream()
+                .filter(n -> !ExternalInfoNode.shouldDrop(n.getName()))
+                .collect(Collectors.toList());
     }
 
     /**

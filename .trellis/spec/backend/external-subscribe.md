@@ -141,25 +141,27 @@ public void syncOne(Long id) {
 
 ---
 
-## Scenario: Drop upstream info pseudo-nodes
+## Scenario: Drop upstream info pseudo-nodes and blocked names
 
 ### 1. Scope / Trigger
 
 - Upstream subscribe often injects fake proxies named like `剩余流量：…` / `套餐到期：…` for client UI.
+- Some real proxies must not be resold (`免费节点`, `禁止售卖`, `公益订阅`, `TOTAPP`).
 - Third-party ingest must **not** store or emit these into user subscribe.
 
 ### 2. Contract
 
-- Detector: `ExternalInfoNode.isInfoName` / `removeFrom`
-- Sync: after name filters, drop info nodes before probe/upsert (next sync also deletes previously stored ones via `seen`)
-- Delivery: `listReachableAsServerMaps` and admin `listBySourceId` skip info names as a safety net
+- Detector: `ExternalInfoNode.shouldDrop` (`isInfoName` or `isBlockedName`) / `removeFrom`
+- Sync: after name filters, drop before probe/upsert (next sync also deletes previously stored ones via `seen`)
+- Delivery: `listReachableAsServerMaps` and admin `listBySourceId` skip dropped names as a safety net
+- Pre-proxy: `listPreProxyCandidates` skips dropped names
 
 ### 3. Wrong vs Correct
 
 #### Wrong
 
 ```java
-// Keep "剩余流量：58.73 GB" as a reachable trojan node in external list
+// Keep "剩余流量：58.73 GB" or "禁止售卖" as a reachable node in external list
 ```
 
 #### Correct

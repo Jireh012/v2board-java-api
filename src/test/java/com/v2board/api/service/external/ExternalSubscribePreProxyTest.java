@@ -45,6 +45,24 @@ class ExternalSubscribePreProxyTest {
     }
 
     @Test
+    void listPreProxyCandidates_excludesBlockedNames() {
+        ExternalSubscribeSource self = enabledSource(1L);
+        ExternalSubscribeSource other = enabledSource(2L);
+        when(sourceMapper.selectList(any())).thenReturn(List.of(self, other));
+
+        ExternalSubscribeNode free = proxyNode(84800L, 2L, "{\"type\":\"direct\",\"tag\":\"free\"}");
+        free.setName("免费节点");
+        ExternalSubscribeNode banned = proxyNode(84802L, 2L, "{\"type\":\"direct\",\"tag\":\"banned\"}");
+        banned.setName("禁止售卖");
+        ExternalSubscribeNode ok = proxyNode(11L, 2L, "{\"type\":\"direct\",\"tag\":\"ok\"}");
+        when(nodeMapper.selectList(any())).thenReturn(List.of(free, banned, ok));
+
+        List<ExternalSubscribeNode> list = syncService.listPreProxyCandidates(1L);
+        assertEquals(1, list.size());
+        assertEquals(11L, list.get(0).getId());
+    }
+
+    @Test
     void listPreProxyCandidates_excludesExhaustedSources() {
         ExternalSubscribeSource self = enabledSource(1L);
         ExternalSubscribeSource exhausted = enabledSource(2L);

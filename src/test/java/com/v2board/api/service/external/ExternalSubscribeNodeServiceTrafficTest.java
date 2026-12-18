@@ -39,6 +39,23 @@ class ExternalSubscribeNodeServiceTrafficTest {
         assertEquals("live-node", out.get(0).get("name"));
     }
 
+    @Test
+    void listReachableAsServerMaps_skipsBlockedNames() {
+        ExternalSubscribeSource live = enabled(1L, 0);
+        when(sourceMapper.selectList(any())).thenReturn(List.of(live));
+        when(nodeMapper.selectList(any())).thenReturn(List.of(
+                node(84800L, 1L, "免费节点"),
+                node(84802L, 1L, "禁止售卖"),
+                node(847999L, 1L, "TOTAPP"),
+                node(848001L, 1L, "公益订阅"),
+                node(11L, 1L, "HK-01")
+        ));
+
+        List<Map<String, Object>> out = nodeService.listReachableAsServerMaps();
+        assertEquals(1, out.size());
+        assertEquals("HK-01", out.get(0).get("name"));
+    }
+
     private static ExternalSubscribeSource enabled(long id, int exhausted) {
         ExternalSubscribeSource s = new ExternalSubscribeSource();
         s.setId(id);
