@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend pre-dev checklist before editing external subscribe"}
+{"file": ".trellis/spec/backend/external-subscribe.md", "reason": "Source sync, delivery, and pre-proxy contracts to extend"}
+{"file": ".trellis/spec/backend/subscribe-delivery.md", "reason": "User subscribe merge path that must honor source groups"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "JSON column mapping; this table is Java-owned so String JSON matches name_filters"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "BusinessException on invalid group_id save payload"}
+{"file": ".trellis/tasks/12-18-external-subscribe-group/prd.md", "reason": "Accepted empty-group and match rules"}
+{"file": ".trellis/tasks/12-18-external-subscribe-group/design.md", "reason": "Column, filter-then-dedupe, admin contract, rollout"}

@@ -35,9 +35,10 @@ public class ExternalSubscribeNodeService {
     }
 
     /**
-     * 订阅合并用：所有启用源下 reachable=1 的节点，跨源按逻辑键去重后转为 server map。
+     * 订阅合并用：启用、流量未用尽、且对该用户可见的源下 reachable=1 的节点。
+     * 先按源过滤，再跨源按逻辑键去重。未配置权限组的源对任意用户（含无权限组）可见。
      */
-    public List<Map<String, Object>> listReachableAsServerMaps() {
+    public List<Map<String, Object>> listReachableAsServerMaps(Integer userGroupId) {
         List<ExternalSubscribeSource> enabled = sourceMapper.selectList(
                 new LambdaQueryWrapper<ExternalSubscribeSource>().eq(ExternalSubscribeSource::getEnable, 1));
         if (enabled.isEmpty()) {
@@ -45,6 +46,7 @@ public class ExternalSubscribeNodeService {
         }
         Set<Long> sourceIds = enabled.stream()
                 .filter(ExternalSubscribeTraffic::isDeliverable)
+                .filter(source -> ExternalSourceGroup.visibleTo(source.getGroupId(), userGroupId))
                 .map(ExternalSubscribeSource::getId)
                 .collect(Collectors.toSet());
         if (sourceIds.isEmpty()) {

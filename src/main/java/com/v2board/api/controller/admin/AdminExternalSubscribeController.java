@@ -1,12 +1,14 @@
 package com.v2board.api.controller.admin;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.v2board.api.common.ApiResponse;
 import com.v2board.api.common.BusinessException;
 import com.v2board.api.mapper.ExternalSubscribeSourceMapper;
 import com.v2board.api.model.ExternalSubscribeNode;
 import com.v2board.api.model.ExternalSubscribeSource;
 import com.v2board.api.service.external.ExternalNameFilter;
+import com.v2board.api.service.external.ExternalSourceGroup;
 import com.v2board.api.service.external.ExternalSubscribeNodeService;
 import com.v2board.api.service.external.ExternalSubscribeSyncService;
 import org.springframework.util.StringUtils;
@@ -54,6 +56,7 @@ public class AdminExternalSubscribeController {
             row.put("enable", s.getEnable());
             row.put("pre_proxy_enable", s.getPreProxyEnable() != null ? s.getPreProxyEnable() : 0);
             row.put("remark", s.getRemark());
+            row.put("group_id", ExternalSourceGroup.toApiList(s.getGroupId()));
             row.put("name_filters", ExternalNameFilter.toApiList(s.getNameFilters()));
             row.put("last_sync_at", s.getLastSyncAt());
             row.put("last_sync_status", s.getLastSyncStatus());
@@ -91,6 +94,7 @@ public class AdminExternalSubscribeController {
             preProxyEnable = 0;
         }
         String remark = body.get("remark") != null ? String.valueOf(body.get("remark")) : null;
+        String groupIdJson = ExternalSourceGroup.normalizeForSave(body.get("group_id"));
         List<ExternalNameFilter.Rule> filters = ExternalNameFilter.parseAndValidateStrict(body.get("name_filters"));
         String nameFiltersJson = ExternalNameFilter.toJson(filters);
 
@@ -105,10 +109,12 @@ public class AdminExternalSubscribeController {
             existing.setPreProxyEnable(preProxyEnable);
             existing.setRemark(remark);
             existing.setNameFilters(nameFiltersJson);
+            existing.setGroupId(groupIdJson);
             existing.setUpdatedAt(now);
             if (sourceMapper.updateById(existing) <= 0) {
                 throw new BusinessException(500, "保存失败");
             }
+            clearGroupIdIfUnset(id, groupIdJson);
         } else {
             ExternalSubscribeSource source = new ExternalSubscribeSource();
             source.setName(name);
@@ -117,6 +123,7 @@ public class AdminExternalSubscribeController {
             source.setPreProxyEnable(preProxyEnable);
             source.setRemark(remark);
             source.setNameFilters(nameFiltersJson);
+            source.setGroupId(groupIdJson);
             source.setCreatedAt(now);
             source.setUpdatedAt(now);
             if (sourceMapper.insert(source) <= 0) {
@@ -203,6 +210,21 @@ public class AdminExternalSubscribeController {
             result.add(row);
         }
         return ApiResponse.success(result);
+    }
+
+    /**
+     * updateById skips null fields, so an empty selection must be written as SQL NULL explicitly.
+     */
+    private void clearGroupIdIfUnset(Long id, String groupIdJson) {
+        if (groupIdJson != null || id == null) {
+            return;
+        }
+        int cleared = sourceMapper.update(null, new LambdaUpdateWrapper<ExternalSubscribeSource>()
+                .eq(ExternalSubscribeSource::getId, id)
+                .set(ExternalSubscribeSource::getGroupId, null));
+        if (cleared <= 0) {
+            throw new BusinessException(500, "保存失败");
+        }
     }
 
     private static Long toLong(Object o) {

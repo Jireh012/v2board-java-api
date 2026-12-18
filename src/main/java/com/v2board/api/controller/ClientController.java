@@ -88,7 +88,8 @@ public class ClientController {
             
             // 获取可用服务器（面板节点 + 第三方连通节点）
             List<Map<String, Object>> panelServers = serverService.getAvailableServers(user);
-            List<Map<String, Object>> externalServers = externalSubscribeNodeService.listReachableAsServerMaps();
+            List<Map<String, Object>> externalServers =
+                    externalSubscribeNodeService.listReachableAsServerMaps(user.getGroupId());
             applyNodeSecurityMarkers(panelServers, SAFE_NODE_PREFIX);
             applyNodeSecurityMarkers(externalServers, UNSAFE_NODE_PREFIX);
             List<Map<String, Object>> servers = new ArrayList<>(panelServers.size() + externalServers.size());

@@ -27,6 +27,12 @@ public class ExternalSubscribeSource {
     private String remark;
 
     /**
+     * JSON array of permission group ids. Null or empty means visible to all available users.
+     */
+    @TableField("group_id")
+    private String groupId;
+
+    /**
      * JSON array: [{pattern, replacement, regex}] — display-name filters applied on sync.
      */
     @TableField("name_filters")

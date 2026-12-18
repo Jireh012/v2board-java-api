@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/external-subscribe.md", "reason": "Delivery and pre-proxy must stay separated"}
+{"file": ".trellis/spec/backend/subscribe-delivery.md", "reason": "Subscribe output only changes by source visibility"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Test and review bar"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Nullable JSON column and entity mapping"}
+{"file": ".trellis/tasks/12-18-external-subscribe-group/prd.md", "reason": "Acceptance criteria for group visibility"}
+{"file": ".trellis/tasks/12-18-external-subscribe-group/design.md", "reason": "Filter-before-dedupe and rollout order"}

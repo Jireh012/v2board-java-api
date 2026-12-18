@@ -469,8 +469,90 @@ if (!settings.enabled()) { cancel; return; }
 
 ---
 
+## Scenario: Source permission groups on user subscribe
+
+### 1. Scope / Trigger
+
+- Admin assigns zero or more server-group ids on a third-party source.
+- User subscribe must include that source's reachable nodes only when the user's single `group_id` is in the list.
+- Null or empty `group_id` stays visible to every available user, including users with a null group. This is the opposite of panel nodes, where an empty `group_id` matches nobody.
+
+### 2. Signatures
+
+```
+v2_external_subscribe_source.group_id  -- json, nullable. null = unrestricted
+ExternalSourceGroup.visibleTo(String groupIdJson, Integer userGroupId) -> boolean
+ExternalSourceGroup.normalizeForSave(Object raw) -> String|null
+ExternalSourceGroup.toApiList(String json) -> List<Integer>   -- never null
+ExternalSubscribeNodeService.listReachableAsServerMaps(Integer userGroupId)
+ClientController.subscribe(String flag, HttpServletRequest, HttpServletResponse)
+  passes user.getGroupId(); do not add parameters (dynamic route reflection)
+Admin GET  /api/v1/admin/external-subscribe/fetch   field group_id: number[]
+Admin POST /api/v1/admin/external-subscribe/save    body group_id: number[] | null | omitted
+```
+
+Existing-database upgrade (run before deploying a backend that maps the column):
+
+```sql
+ALTER TABLE `v2_external_subscribe_source`
+  ADD COLUMN `group_id` json DEFAULT NULL COMMENT '可见权限组 ID，空或 null 表示所有用户可见' AFTER `remark`;
+```
+
+### 3. Contracts
+
+| Layer | Contract |
+|-------|----------|
+| Stored value | `null` when unrestricted. Otherwise a JSON array of positive ints, deduped, ascending, e.g. `[1,2]` |
+| Fetch | `group_id` is always a JSON array. Unconfigured or unreadable stored JSON becomes `[]` |
+| Save empty | `null`, missing, or `[]` → SQL `NULL`. `updateById` skips null fields, so clear with `LambdaUpdateWrapper.set(groupId, null)` |
+| Save ids | Positive integers only. Numeric strings accepted. Do not require the id to still exist in `v2_server_group` |
+| `/update` | Toggles `enable` only. Must not change `group_id` |
+| Delivery | After `enable=1` and `traffic_exhausted!=1`, `visibleTo` drops sources, **then** logical-key dedupe runs on the remaining nodes |
+| `visibleTo` empty | `null`, blank, `[]`, JSON `null` → true for any user group, including null |
+| `visibleTo` list | User group equals one element (number or numeric string). Null user group → false |
+| `visibleTo` corrupt | Not an array, or any element is not a positive int → false (fail closed) |
+| Admin nodes / sync / pre-proxy | `listBySourceId`, `countBySourceIds`, `listPreProxyCandidates` ignore user groups |
+
+### 4. Validation & Error Matrix
+
+| Condition | Result |
+|-----------|--------|
+| `group_id` not a collection, or contains 0, negative, fraction, blank, or non-numeric text | `BusinessException(500, "权限组参数无效")` |
+| Duplicate ids | Stored once, ascending |
+| Deleted group id left on the source | No longer matches any user; admin list may show `#id` |
+| Column missing while entity maps `group_id` | Every source query fails. Apply `ALTER` before that deploy |
+
+### 5. Good / Base / Bad Cases
+
+- **Good**: Source `[1,2]`, user group `2` → nodes included. User group `9` or null → excluded.
+- **Base**: `group_id` null on an enabled, non-exhausted source → nodes included for every available user.
+- **Bad**: Dedupe across all sources first, then drop by group. A hidden source can consume the logical key and hide the copy the user is allowed to see.
+
+### 6. Tests Required
+
+- `ExternalSourceGroupTest`: empty/null allows everyone; `[1,2]` and `["1"]` match; null user group does not match a list; corrupt JSON is not visible; save rejects non-positive ids; `toApiList` never returns null.
+- `ExternalSubscribeNodeServiceTrafficTest`: empty group visible to null and to any group; configured group matches only that user; the same logical node on a hidden source and a visible source is still delivered from the visible source.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```java
+if (serverGroupIds == null || serverGroupIds.isEmpty()) return false; // panel rule
+listReachableAsServerMaps(); // no user; dedupe before group filter
+```
+
+#### Correct
+
+```java
+// empty source group_id → visible
+externalSubscribeNodeService.listReachableAsServerMaps(user.getGroupId());
+```
+
+---
+
 ## Related: Client node naming
 
-Reachable external nodes enter subscribe output via `ExternalSubscribeNodeService.listReachableAsServerMaps()` (`type=external`).
+Reachable external nodes enter subscribe output via `ExternalSubscribeNodeService.listReachableAsServerMaps(userGroupId)` (`type=external`). Group and traffic filters run before dedupe; see the scenario above.
 
 Panel vs external **display name prefixes** (`🔒 ` / `⚠️ `) and Clash/Sing-box/share-URI sync rules live in [subscribe-delivery.md](./subscribe-delivery.md) — do not only mutate `server.name`.
